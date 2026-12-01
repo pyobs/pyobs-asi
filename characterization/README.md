@@ -5,7 +5,7 @@ unit of that model, and one subfolder per unit, named after its serial number, w
 
 | Model | Units |
 |---|---|
-| [ZWO ASI2600MM Pro](ZWO_ASI2600MM_Pro/README.md) | [1d22d2002b020900](ZWO_ASI2600MM_Pro/1d22d2002b020900/README.md) |
+| [ZWO ASI2600MM Pro](ZWO_ASI2600MM_Pro/README.md) | [1d22d2002b020900](ZWO_ASI2600MM_Pro/1d22d2002b020900/README.md), [212a0a192a050900](ZWO_ASI2600MM_Pro/212a0a192a050900/README.md) |
 
 ## Layout
 

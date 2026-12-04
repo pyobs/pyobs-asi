@@ -147,6 +147,30 @@ binning, 0.424 s (16 bit) and 0.360 s (8 bit) with high speed mode, which raises
 - Near the 15 °C setpoint (cooler at 4% to 13% power) the fan switched on and off audibly. It was not checked
   whether it stops doing so at higher power.
 
+## Cooling during a restart (measured)
+
+Can the camera stay cold while the module restarts, without the warm-up? No. Measured on 4 December 2026 with SDK 1.41,
+sensor at 22 to 26 °C with the cooler off. The camera was cooled to -5 °C and closed, opened again after 4 to 30 s, and
+the cooler was switched on again at once. Data: [restart.csv](restart.csv).
+
+| Test | Before | Highest | Back at -5 °C after |
+|---|---|---|---|
+| F: closed with `ASICloseCamera`, 5 s | -5.8 °C | 3.0 °C | 207 s |
+| E: process exits without closing, 5 s | -5.0 °C | 2.8 °C | 205 s |
+| G: process exits without closing, 30 s | -5.8 °C | 2.8 °C | not waited for |
+| H: like E, 4 s, setpoint -40 °C for the first 90 s | -4.9 °C | 2.8 °C | 195 s |
+| I: the same again | -4.8 °C | 2.7 °C | 197 s |
+
+- `ASICloseCamera` switches the cooler off. If the process exits without it, the cooler keeps running, but the sensor
+  drifts (13.4 to 12.7 °C in 30 s at a setpoint of 14 °C). So the SDK regulates, not the camera, and the cooler stays
+  at its last power (inferred).
+- Opening the camera switched the cooler off every time. The SDK then starts again at 0% power and needs about 140 s to
+  get back to the 50% that -5 °C takes. With a setpoint of -40 °C (H and I) it takes about 90 s, but the power only
+  rises faster after the first 30 s or so, too late to make the jump smaller.
+- The sensor warms up at up to about 20 °C/min at first, against the 2 °C/min that pyobs-asi allows. The jump should
+  grow with the distance to ambient (inferred): at 14 °C it was only 1 to 3 °C (tests A to D).
+- `pyobsd restart` with the warm-up works (pyobs-asi 2.4.0, pyobs-core 2.37.2).
+
 ## Not done
 
 - The long dark at -10 °C and a hot pixel list.
@@ -168,6 +192,7 @@ the same name hold the same data as tables, with a `utc` column added.
 | [short.csv](short.csv) | level vs exposure time from 32 µs to 20 ms |
 | [temperature.csv](temperature.csv) | dark current, read noise and hot pixels per temperature |
 | [templog.csv](templog.csv) | sensor temperature and cooler power of all runs |
+| [restart.csv](restart.csv) | sensor temperature and cooler power when the camera is closed and opened again (not written by `tools/characterize.py`) |
 | [pixels.csv](pixels.csv) | per-pixel noise statistics, salt-and-pepper noise |
 | [readout.csv](readout.csv) | frame and download times, noise per mode and binning |
 | [meta.json](meta.json) | camera properties and controls as reported by the SDK |

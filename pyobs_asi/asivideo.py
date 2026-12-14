@@ -384,21 +384,33 @@ class AsiVideo(BlockingSdkMixin, BaseVideo, IExposureTime, IGain, IWindow, IBinn
         log.info("Setting exposure time to %.3fs...", exposure_time)
         await self._set(lambda: setattr(self, "_exposure_time", exposure_time))
 
-    async def set_gain(self, gain: float, **kwargs: Any) -> None:
+    async def set_gain(self, gain: float, device: int = 0, **kwargs: Any) -> None:
         """Set the camera gain.
 
         Args:
             gain: New camera gain.
+            device: Only 0 exists, the camera has one gain.
+
+        Raises:
+            ValueError: If the device is not 0.
         """
+        if device != 0:
+            raise ValueError(f"Unknown gain device {device}, the camera has only device 0.")
         log.info("Setting gain to %s...", gain)
         await self._set(lambda: setattr(self, "_gain", gain))
 
-    async def set_offset(self, offset: float, **kwargs: Any) -> None:
+    async def set_offset(self, offset: float, device: int = 0, **kwargs: Any) -> None:
         """Set the camera offset.
 
         Args:
             offset: New camera offset.
+            device: Only 0 exists, the camera has one gain.
+
+        Raises:
+            ValueError: If the device is not 0.
         """
+        if device != 0:
+            raise ValueError(f"Unknown gain device {device}, the camera has only device 0.")
         log.info("Setting offset to %s...", offset)
         await self._set(lambda: setattr(self, "_gain_offset", offset))
 

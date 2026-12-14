@@ -260,3 +260,19 @@ def test_detector_gain_follows_the_measured_curve() -> None:
 def test_detector_gain_without_preset_uses_the_sdk_value_unscaled() -> None:
     assert detector_gain(None, {"ElecPerADU": 0.243}, 100) == 0.243
     assert detector_gain(None, {}, 100) is None
+
+
+@pytest.mark.asyncio
+async def test_unknown_gain_device_raises() -> None:
+    camera = AsiCamera(camera="test")
+    camera.comm.set_state = AsyncMock()  # type: ignore[method-assign]
+    gain, offset = camera._gain, camera._gain_offset
+
+    with pytest.raises(ValueError):
+        await camera.set_gain(5.0, device=1)
+    with pytest.raises(ValueError):
+        await camera.set_offset(25.0, device=1)
+
+    assert (camera._gain, camera._gain_offset) == (gain, offset)
+    await camera.set_gain(5.0, device=0)
+    assert camera._gain == 5.0

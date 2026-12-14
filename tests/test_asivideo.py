@@ -189,3 +189,16 @@ async def test_run_blocking_late_completion_does_not_raise() -> None:
     await asyncio.sleep(0.05)
 
     assert errors == []
+
+
+@pytest.mark.asyncio
+async def test_unknown_gain_device_raises() -> None:
+    video = _video(FakeCamera())
+    video._camera = None
+
+    with pytest.raises(ValueError):
+        await video.set_gain(5.0, device=1)
+    with pytest.raises(ValueError):
+        await video.set_offset(25.0, device=1)
+
+    assert video.generation == 0

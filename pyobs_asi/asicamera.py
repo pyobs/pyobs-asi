@@ -460,27 +460,35 @@ class AsiCamera(BlockingSdkMixin, BaseCamera, IWindow, IBinning, IImageFormat, I
 
         return await self._run_blocking_or_raise(_get, lock=self._sdk_lock)
 
-    async def set_gain(self, gain: float, **kwargs: Any) -> None:
+    async def set_gain(self, gain: float, device: int = 0, **kwargs: Any) -> None:
         """Set the camera gain.
 
         Args:
             gain: New camera gain.
+            device: Only 0 exists, the camera has one gain.
 
         Raises:
             ValueError: If gain could not be set.
+            ValueError: If the device is not 0.
         """
+        if device != 0:
+            raise ValueError(f"Unknown gain device {device}, the camera has only device 0.")
         self._gain = gain
         await self._publish_gain()
 
-    async def set_offset(self, offset: float, **kwargs: Any) -> None:
+    async def set_offset(self, offset: float, device: int = 0, **kwargs: Any) -> None:
         """Set the camera offset.
 
         Args:
             offset: New camera offset.
+            device: Only 0 exists, the camera has one gain.
 
         Raises:
             ValueError: If offset could not be set.
+            ValueError: If the device is not 0.
         """
+        if device != 0:
+            raise ValueError(f"Unknown gain device {device}, the camera has only device 0.")
         self._gain_offset = offset
         await self._publish_gain()
 

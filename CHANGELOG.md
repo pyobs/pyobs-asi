@@ -9,6 +9,7 @@ Entries for releases before this file existed were generated from commit subject
 
 ## [Unreleased]
 
+- `AsiCamera` and `AsiVideo`: `set_gain` and `set_offset` take the new argument `device` of `IGain` (pyobs-core, for cameras with more than one gain) and raise a `ValueError` for a device other than 0.
 ## [2.4.0] - 2026-11-17
 
 - Fixed the window of `AsiCamera` with binning above 1: the start of the window was given to the SDK in unbinned

@@ -36,6 +36,11 @@ The product page gives no numbers for dark current, QE and e-/ADU.
 
 - **Set gain and offset in the module config.** There is no preset for this camera in pyobs-asi, so without them the
   module uses the SDK defaults, gain 0 and offset 8.
+- **Set the white balance to 50 / 50.** Any other value multiplies the red and blue raw data (see
+  [white balance](3d15d5031f070900/README.md#white-balance-measured)). pyobs-asi sets 75 / 99. From the
+  next release after 2.4.0 it can be changed with `white_balance: [50, 50]` in the config.
+- **Mind the exposure time above 1 s.** The camera exposes 0.52 to 0.61 s longer than requested (see
+  [exposure time](3d15d5031f070900/README.md#exposure-time-measured)).
 - **Use offset 50 for any gain above 0.** Offset 8 cuts off the lower end of the noise (see
   [offset](3d15d5031f070900/README.md#bias-level-and-offset-measured)).
 - **Stay at or below gain 240.** Above gain 200 the bias level rises steeply, and at gain 600 it takes up to a third of
@@ -49,7 +54,7 @@ The product page gives no numbers for dark current, QE and e-/ADU.
   the camera had been left at gain 300 and 0.1779 after gain 240, a factor of 2.0 as expected for 60 gain units
   (6 dB). In 16 bit frames one 14 bit step is 4 ADU, so the value has to be divided by 4: 0.0445 e-/ADU at gain 240 and,
   with the gain law, 0.705 e-/ADU at gain 0. That gives a full scale of 46.2 ke- at gain 0, the full well of the product
-  page.
+  page. The measured gain is 0.690 e-/ADU at gain 0 and 0.043 at gain 240, 2% to 4% lower.
 - **`DET-GAIN` is probably wrong up to pyobs-asi 2.4.0 (from the code, not tested on a frame).** For cameras without a
   preset pyobs-asi wrote `ElecPerADU` as it was read, without scaling it to the gain and without the factor of 4. From
   the next release the keyword is left out for them. It can be set with `fits_headers` in the config. The calibration

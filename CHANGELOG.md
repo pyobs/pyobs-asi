@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Entries for releases before this file existed were generated from commit subjects.
 
-## [Unreleased]
+## [2.5.0] - 2026-12-29
 
 - `AsiCamera` and `AsiVideo`: `set_gain` and `set_offset` take the new argument `device` of `IGain` (pyobs-core, for cameras with more than one gain) and raise a `ValueError` for a device other than 0.
 - `DET-GAIN` is no longer written for cameras without a preset (all except the ASI2600MM Pro). It was the SDK value

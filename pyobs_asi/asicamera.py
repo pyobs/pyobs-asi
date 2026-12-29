@@ -38,7 +38,7 @@ from pyobs.utils.enums import ExposureStatus, ImageFormat
 from pyobs.utils.frameheader import FrameSettings, make_frame_header
 
 from .blocking import BlockingSdkMixin
-from .presets import GAIN_GROUP, PRESETS, CameraPreset, detector_gain
+from .presets import GAIN_GROUP, PRESETS, CameraPreset, detector_gain, real_exposure_time
 
 log = logging.getLogger(__name__)
 
@@ -99,6 +99,7 @@ class AsiCamera(BlockingSdkMixin, BaseCamera, IWindow, IBinning, IImageFormat, I
         sdk: str = "/usr/local/lib/libASICamera2.so",
         gain: float | None = None,
         offset: float | None = None,
+        white_balance: tuple[int, int] = (75, 99),
         **kwargs: Any,
     ):
         """Initializes a new AsiCamera.
@@ -109,6 +110,8 @@ class AsiCamera(BlockingSdkMixin, BaseCamera, IWindow, IBinning, IImageFormat, I
             gain: Gain at start-up and after a reset. Default: the default mode of the camera preset, or the default
                 gain of the camera if there is no preset.
             offset: Offset at start-up and after a reset, same defaults as the gain.
+            white_balance: White balance for red and blue. Color cameras multiply the raw values of these pixels by the
+                setting / 50 (measured on the ASI071MC Pro), so use [50, 50] for unchanged raw data.
         """
         BaseCamera.__init__(self, **kwargs)
 
@@ -116,6 +119,7 @@ class AsiCamera(BlockingSdkMixin, BaseCamera, IWindow, IBinning, IImageFormat, I
         self._sdk_path = sdk
         self._camera: asi.Camera | None = None
         self._camera_info: dict[str, Any] = {}
+        self._white_balance_red, self._white_balance_blue = white_balance
 
         self._window = (0, 0, 0, 0)
         self._binning = 1
@@ -156,8 +160,8 @@ class AsiCamera(BlockingSdkMixin, BaseCamera, IWindow, IBinning, IImageFormat, I
             # Set some sensible defaults. They will need adjusting depending upon
             # the sensitivity, lens and lighting conditions used.
             self._camera.disable_dark_subtract()
-            self._camera.set_control_value(asi.ASI_WB_B, 99)
-            self._camera.set_control_value(asi.ASI_WB_R, 75)
+            self._camera.set_control_value(asi.ASI_WB_B, self._white_balance_blue)
+            self._camera.set_control_value(asi.ASI_WB_R, self._white_balance_red)
             self._camera.set_control_value(asi.ASI_GAMMA, 50)
             self._camera.set_control_value(asi.ASI_FLIP, 0)
             self._camera.set_image_type(asi.ASI_IMG_RAW16)
@@ -339,16 +343,18 @@ class AsiCamera(BlockingSdkMixin, BaseCamera, IWindow, IBinning, IImageFormat, I
             self._gain,
         )
 
-        def _start() -> None:
+        def _start() -> datetime:
             camera.set_roi(*roi, self._binning, image_format)
             # set status and exposure time in us
             camera.set_control_value(asi.ASI_EXPOSURE, int(exposure_time * 1e6))
             # set gain and offset
             camera.set_control_value(asi.ASI_GAIN, int(self._gain))
             camera.set_control_value(asi.ASI_OFFSET, int(self._gain_offset))
+            date_obs = datetime.now(UTC)
             camera.start_exposure()
+            return date_obs
 
-        await self._run_blocking_or_raise(_start, lock=self._sdk_lock)
+        date_obs = await self._run_blocking_or_raise(_start, lock=self._sdk_lock)
         await asyncio.sleep(0.01)
 
         # wait for image -- runs the whole poll loop as a single blocking call (see _run_blocking),
@@ -407,12 +413,13 @@ class AsiCamera(BlockingSdkMixin, BaseCamera, IWindow, IBinning, IImageFormat, I
             # i.e. we go from RGBRGBRGBRGBRGB to RRRRRGGGGGBBBBB
             data = np.moveaxis(data, 2, 0)
 
+        real_time = real_exposure_time(self._camera_name, exposure_time)
         image = Image(cast(NDArray[Any], data))
         image.header.update(
             make_frame_header(
                 FrameSettings(
-                    date_obs=datetime.now(UTC),
-                    exposure_time=exposure_time,
+                    date_obs=date_obs,
+                    exposure_time=real_time,
                     instrument=self._camera_name,
                     binning=(self._binning, self._binning),
                     window=window,
@@ -425,6 +432,9 @@ class AsiCamera(BlockingSdkMixin, BaseCamera, IWindow, IBinning, IImageFormat, I
                 )
             )
         )
+
+        if real_time != exposure_time:
+            image.header["EXPREQ"] = (exposure_time, "Requested exposure time [s]")
 
         if image_format in [asi.ASI_IMG_RAW8, asi.ASI_IMG_RAW16]:
             image.header["BAYERPAT"] = image.header["COLORTYP"] = ("GBRG", "Bayer pattern for colors")

@@ -1,5 +1,6 @@
 """Per-camera gain presets, selectable as modes, and the detector gain in e-/ADU."""
 
+import math
 from dataclasses import dataclass
 
 GAIN_GROUP = "Gain"
@@ -46,6 +47,28 @@ PRESETS: dict[str, CameraPreset] = {
         e_per_adu_at_zero=0.783,
     ),
 }
+
+# Cameras that expose longer than requested above 1 s, measured from 1 to 4 s (see characterization/ZWO_ASI071MC_Pro/).
+# The ASI2600MM Pro does not do it.
+_LONG_EXPOSURE_CAMERAS = {"ZWO ASI071MC Pro"}
+_LONG_EXPOSURE_EXTRA_S = 0.52
+
+
+def real_exposure_time(camera: str, exposure_time: float) -> float:
+    """Exposure time in s for which the camera really collects light.
+
+    Above 1 s some cameras round the time up to the next 0.1 s and add 0.52 s. The rule fits the measurements within
+    0.03 s.
+
+    Args:
+        camera: Camera name reported by the SDK.
+        exposure_time: Requested exposure time in s.
+    """
+    if camera not in _LONG_EXPOSURE_CAMERAS or exposure_time <= 1.0:
+        return exposure_time
+    # 1.001 s still counts as 1.0 s, the inner round() removes floating point noise
+    steps = math.ceil(round((exposure_time - 0.001) * 10, 6))
+    return round(steps / 10 + _LONG_EXPOSURE_EXTRA_S, 6)
 
 
 def detector_gain(preset: CameraPreset | None, gain: float) -> float | None:

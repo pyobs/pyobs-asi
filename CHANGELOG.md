@@ -13,6 +13,13 @@ Entries for releases before this file existed were generated from commit subject
 - `DET-GAIN` is no longer written for cameras without a preset (all except the ASI2600MM Pro). It was the SDK value
   `ElecPerADU`, which belongs to the gain the camera was left at before it was opened, and is a factor of 4 too high for
   the 16 bit frames of a 14 bit camera. Set `DET-GAIN` with `fits_headers` in the config if the gain is known.
+- Fixed `DATE-OBS` of `AsiCamera`: it was taken after the readout and so was late by the exposure and readout time. Now it
+  is the time right before the start of the exposure.
+- `EXPTIME` of `AsiCamera` is now the real exposure time for the ASI071MC Pro, which exposes 0.52 to 0.61 s longer than
+  requested above 1 s. The requested time is in the new keyword `EXPREQ`.
+- New option `white_balance` (red, blue) of `AsiCamera`, default `[75, 99]` as before. Use `[50, 50]` for unchanged raw
+  data of color cameras.
+
 ## [2.4.0] - 2026-11-17
 
 - Fixed the window of `AsiCamera` with binning above 1: the start of the window was given to the SDK in unbinned

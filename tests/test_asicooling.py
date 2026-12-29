@@ -7,6 +7,7 @@ from unittest.mock import AsyncMock
 import pytest
 import zwoasi as asi  # type: ignore
 from pyobs.interfaces import ICooling
+from pyobs.utils.coolingramp import IDLE_STEPS
 
 from pyobs_asi import AsiCoolCamera
 from pyobs_asi.coolingramper import SdkCoolingRamper
@@ -83,7 +84,12 @@ def test_ramper_keeps_warming_while_the_sensor_lags_and_the_cooler_works() -> No
 def test_ramper_switches_off_when_the_cooler_is_idle() -> None:
     camera = FakeCamera(sensor=-25.0, cooler_on=True, target=-20, offset=5.0)
     camera.power = 0
-    assert SdkCoolingRamper(camera).step(False, 0) is None
+    ramper = SdkCoolingRamper(camera)
+    # one idle reading is not enough, the cooler is switched off after IDLE_STEPS in a row
+    for _ in range(IDLE_STEPS - 1):
+        assert ramper.step(False, 0) is not None
+        assert camera.cooler_on is True
+    assert ramper.step(False, 0) is None
     assert camera.cooler_on is False
 
 

@@ -1,7 +1,7 @@
 """Per-camera gain presets, selectable as modes, and the detector gain in e-/ADU."""
 
+import math
 from dataclasses import dataclass
-from typing import Any
 
 GAIN_GROUP = "Gain"
 
@@ -48,14 +48,34 @@ PRESETS: dict[str, CameraPreset] = {
     ),
 }
 
+# Cameras that expose longer than requested above 1 s, measured from 1 to 4 s (see characterization/ZWO_ASI071MC_Pro/).
+# The ASI2600MM Pro does not do it.
+_LONG_EXPOSURE_CAMERAS = {"ZWO ASI071MC Pro"}
+_LONG_EXPOSURE_EXTRA_S = 0.52
 
-def detector_gain(preset: CameraPreset | None, camera_info: dict[str, Any], gain: float) -> float | None:
-    """Conversion gain in e-/ADU for the DET-GAIN header, None if it is not known.
 
-    For cameras without a preset this is the SDK value ElecPerADU as it is, because the gain it belongs to is not
-    documented. It is not scaled with the gain setting.
+def real_exposure_time(camera: str, exposure_time: float) -> float:
+    """Exposure time in s for which the camera really collects light.
+
+    Above 1 s some cameras round the time up to the next 0.1 s and add 0.52 s. The rule fits the measurements within
+    0.03 s.
+
+    Args:
+        camera: Camera name reported by the SDK.
+        exposure_time: Requested exposure time in s.
     """
-    if preset is not None:
-        return preset.e_per_adu(gain)
-    value = camera_info.get("ElecPerADU")
-    return float(value) if value is not None else None
+    if camera not in _LONG_EXPOSURE_CAMERAS or exposure_time <= 1.0:
+        return exposure_time
+    # 1.001 s still counts as 1.0 s, the inner round() removes floating point noise
+    steps = math.ceil(round((exposure_time - 0.001) * 10, 6))
+    return round(steps / 10 + _LONG_EXPOSURE_EXTRA_S, 6)
+
+
+def detector_gain(preset: CameraPreset | None, gain: float) -> float | None:
+    """Conversion gain in e-/ADU for the DET-GAIN header, None (no header) for cameras without a preset.
+
+    The SDK value ElecPerADU is no replacement: it belongs to the gain the camera was left at before it was opened, and
+    it counts steps of the A/D converter, while 16 bit frames of a 14 bit camera are multiples of 4 (measured, see
+    characterization/ZWO_ASI071MC_Pro/).
+    """
+    return None if preset is None else preset.e_per_adu(gain)

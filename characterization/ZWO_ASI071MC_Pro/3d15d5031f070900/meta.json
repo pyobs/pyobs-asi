@@ -1,0 +1,205 @@
+{
+ "info": {
+  "Name": "ZWO ASI071MC Pro",
+  "CameraID": 0,
+  "MaxHeight": 3284,
+  "MaxWidth": 4944,
+  "IsColorCam": true,
+  "BayerPattern": 0,
+  "SupportedBins": [
+   1,
+   2,
+   3,
+   4
+  ],
+  "SupportedVideoFormat": [
+   0,
+   1,
+   3,
+   2
+  ],
+  "PixelSize": 4.78,
+  "MechanicalShutter": false,
+  "ST4Port": 0,
+  "IsCoolerCam": true,
+  "IsUSB3Host": true,
+  "IsUSB3Camera": true,
+  "ElecPerADU": 0.17792996764183044,
+  "BitDepth": 14,
+  "IsTriggerCam": 0
+ },
+ "serial": "3d15d5031f070900",
+ "sdk": "/home/pyobs/ASIStudio/lib/libASICamera2.so.1.41",
+ "controls": {
+  "Gain": {
+   "Name": "Gain",
+   "Description": "Gain",
+   "MaxValue": 600,
+   "MinValue": 0,
+   "DefaultValue": 0,
+   "IsAutoSupported": true,
+   "IsWritable": true,
+   "ControlType": 0
+  },
+  "Exposure": {
+   "Name": "Exposure",
+   "Description": "Exposure Time(us)",
+   "MaxValue": 2000000000,
+   "MinValue": 32,
+   "DefaultValue": 10000,
+   "IsAutoSupported": true,
+   "IsWritable": true,
+   "ControlType": 1
+  },
+  "WB_R": {
+   "Name": "WB_R",
+   "Description": "White balance: Red component",
+   "MaxValue": 99,
+   "MinValue": 1,
+   "DefaultValue": 60,
+   "IsAutoSupported": true,
+   "IsWritable": true,
+   "ControlType": 3
+  },
+  "WB_B": {
+   "Name": "WB_B",
+   "Description": "White balance: Blue component",
+   "MaxValue": 99,
+   "MinValue": 1,
+   "DefaultValue": 99,
+   "IsAutoSupported": true,
+   "IsWritable": true,
+   "ControlType": 4
+  },
+  "Offset": {
+   "Name": "Offset",
+   "Description": "offset",
+   "MaxValue": 80,
+   "MinValue": 0,
+   "DefaultValue": 8,
+   "IsAutoSupported": false,
+   "IsWritable": true,
+   "ControlType": 5
+  },
+  "BandWidth": {
+   "Name": "BandWidth",
+   "Description": "The total data transfer rate percentage",
+   "MaxValue": 100,
+   "MinValue": 40,
+   "DefaultValue": 50,
+   "IsAutoSupported": true,
+   "IsWritable": true,
+   "ControlType": 6
+  },
+  "Flip": {
+   "Name": "Flip",
+   "Description": "Flip: 0->None 1->Horiz 2->Vert 3->Both",
+   "MaxValue": 3,
+   "MinValue": 0,
+   "DefaultValue": 0,
+   "IsAutoSupported": false,
+   "IsWritable": true,
+   "ControlType": 9
+  },
+  "AutoExpMaxGain": {
+   "Name": "AutoExpMaxGain",
+   "Description": "Auto exposure maximum gain value",
+   "MaxValue": 600,
+   "MinValue": 0,
+   "DefaultValue": 300,
+   "IsAutoSupported": false,
+   "IsWritable": true,
+   "ControlType": 10
+  },
+  "AutoExpMaxExpMS": {
+   "Name": "AutoExpMaxExpMS",
+   "Description": "Auto exposure maximum exposure value(unit ms)",
+   "MaxValue": 60000,
+   "MinValue": 1,
+   "DefaultValue": 100,
+   "IsAutoSupported": false,
+   "IsWritable": true,
+   "ControlType": 11
+  },
+  "AutoExpTargetBrightness": {
+   "Name": "AutoExpTargetBrightness",
+   "Description": "Auto exposure target brightness value",
+   "MaxValue": 160,
+   "MinValue": 50,
+   "DefaultValue": 100,
+   "IsAutoSupported": false,
+   "IsWritable": true,
+   "ControlType": 12
+  },
+  "HardwareBin": {
+   "Name": "HardwareBin",
+   "Description": "Is hardware bin2:0->No 1->Yes",
+   "MaxValue": 1,
+   "MinValue": 0,
+   "DefaultValue": 0,
+   "IsAutoSupported": false,
+   "IsWritable": true,
+   "ControlType": 13
+  },
+  "MonoBin": {
+   "Name": "MonoBin",
+   "Description": "bin R G G B to one pixel for color camera, color will loss",
+   "MaxValue": 1,
+   "MinValue": 0,
+   "DefaultValue": 0,
+   "IsAutoSupported": false,
+   "IsWritable": true,
+   "ControlType": 18
+  },
+  "Temperature": {
+   "Name": "Temperature",
+   "Description": "Sensor temperature(degrees Celsius)",
+   "MaxValue": 1000,
+   "MinValue": -500,
+   "DefaultValue": 20,
+   "IsAutoSupported": false,
+   "IsWritable": false,
+   "ControlType": 8
+  },
+  "CoolPowerPerc": {
+   "Name": "CoolPowerPerc",
+   "Description": "Cooler power percent",
+   "MaxValue": 100,
+   "MinValue": 0,
+   "DefaultValue": 0,
+   "IsAutoSupported": false,
+   "IsWritable": false,
+   "ControlType": 15
+  },
+  "TargetTemp": {
+   "Name": "TargetTemp",
+   "Description": "Target temperature(cool camera only)",
+   "MaxValue": 30,
+   "MinValue": -40,
+   "DefaultValue": 0,
+   "IsAutoSupported": false,
+   "IsWritable": true,
+   "ControlType": 16
+  },
+  "CoolerOn": {
+   "Name": "CoolerOn",
+   "Description": "turn on/off cooler(cool camera only)",
+   "MaxValue": 1,
+   "MinValue": 0,
+   "DefaultValue": 0,
+   "IsAutoSupported": false,
+   "IsWritable": true,
+   "ControlType": 17
+  },
+  "AntiDewHeater": {
+   "Name": "AntiDewHeater",
+   "Description": "turn on/off anti dew heater(cool camera only)",
+   "MaxValue": 1,
+   "MinValue": 0,
+   "DefaultValue": 0,
+   "IsAutoSupported": false,
+   "IsWritable": true,
+   "ControlType": 21
+  }
+ }
+}

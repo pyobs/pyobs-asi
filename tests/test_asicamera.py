@@ -7,19 +7,23 @@ Hardware I/O (opening a camera, exposing, reading out) is out of scope here.
 
 import asyncio
 import threading
+import time
+from datetime import UTC, datetime
 from typing import Any
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+import zwoasi as asi  # type: ignore
 from pyobs.events import ModeChangedEvent
 from pyobs.interfaces import IBinning, IGain, IMode, IWindow
 from pyobs.utils import exceptions as exc
 from pyobs.utils.enums import ImageFormat
 
 from pyobs_asi import AsiCamera, AsiCoolCamera
-from pyobs_asi.presets import GAIN_GROUP, PRESETS, detector_gain
+from pyobs_asi.presets import GAIN_GROUP, PRESETS, detector_gain, real_exposure_time
 
 ASI2600 = "ZWO ASI2600MM Pro"
+ASI071 = "ZWO ASI071MC Pro"
 
 
 def _published(camera: AsiCamera, interface: type) -> Any:
@@ -251,12 +255,107 @@ async def test_reset_returns_to_the_default_mode() -> None:
 
 def test_detector_gain_follows_the_measured_curve() -> None:
     preset = PRESETS[ASI2600]
-    assert detector_gain(preset, {}, 0) == pytest.approx(0.783)
+    assert detector_gain(preset, 0) == pytest.approx(0.783)
     # measured: 0.255 e-/ADU at gain 100, 0.081 at 200, 0.026 at 300
-    assert detector_gain(preset, {}, 100) == pytest.approx(0.248, abs=0.01)
-    assert detector_gain(preset, {}, 200) == pytest.approx(0.0783, abs=0.005)
+    assert detector_gain(preset, 100) == pytest.approx(0.248, abs=0.01)
+    assert detector_gain(preset, 200) == pytest.approx(0.0783, abs=0.005)
 
 
-def test_detector_gain_without_preset_uses_the_sdk_value_unscaled() -> None:
-    assert detector_gain(None, {"ElecPerADU": 0.243}, 100) == 0.243
-    assert detector_gain(None, {}, 100) is None
+def test_detector_gain_is_unknown_without_preset() -> None:
+    assert detector_gain(None, 100) is None
+
+
+@pytest.mark.asyncio
+async def test_unknown_gain_device_raises() -> None:
+    camera = AsiCamera(camera="test")
+    camera.comm.set_state = AsyncMock()  # type: ignore[method-assign]
+    gain, offset = camera._gain, camera._gain_offset
+
+    with pytest.raises(ValueError):
+        await camera.set_gain(5.0, device=1)
+    with pytest.raises(ValueError):
+        await camera.set_offset(25.0, device=1)
+
+    assert (camera._gain, camera._gain_offset) == (gain, offset)
+    await camera.set_gain(5.0, device=0)
+    assert camera._gain == 5.0
+
+
+@pytest.mark.parametrize(
+    "requested, real",
+    [
+        (0.5, 0.5),
+        (1.0, 1.0),
+        (1.001, 1.52),
+        (1.02, 1.62),
+        (1.1, 1.62),
+        (1.15, 1.72),
+        (1.5, 2.02),
+        (2.0, 2.52),
+        (3.0, 3.52),
+    ],
+)
+def test_real_exposure_time_asi071(requested: float, real: float) -> None:
+    assert real_exposure_time(ASI071, requested) == pytest.approx(real)
+
+
+def test_real_exposure_time_other_cameras() -> None:
+    assert real_exposure_time(ASI2600, 2.0) == 2.0
+
+
+async def _expose(camera: AsiCamera, exposure_time: float) -> tuple[Any, datetime]:
+    """Exposes with a fake SDK camera, returns the image and the time at which the SDK started the exposure."""
+    started: list[datetime] = []
+    sdk = MagicMock()
+    sdk.start_exposure.side_effect = lambda: started.append(datetime.now(UTC))
+    sdk.get_exposure_status.return_value = asi.ASI_EXP_SUCCESS
+
+    def _read() -> bytes:
+        time.sleep(0.2)
+        return bytes(8 * 2 * 2)
+
+    sdk.get_data_after_exposure.side_effect = _read
+    sdk.get_roi_format.return_value = [8, 2, 1, asi.ASI_IMG_RAW16]
+    sdk.get_control_value.return_value = [100, False]
+    camera._camera = sdk
+    camera._camera_info = {"PixelSize": 4.78, "MaxWidth": 8, "MaxHeight": 2}
+    camera._window = (0, 0, 8, 2)
+    camera._change_exposure_status = AsyncMock()  # type: ignore[method-assign]
+    image = await camera._expose(exposure_time, True, asyncio.Event())
+    return image, started[0]
+
+
+@pytest.mark.asyncio
+async def test_date_obs_is_start_of_exposure() -> None:
+    image, started = await _expose(AsiCamera(camera="test"), 0.01)
+    date_obs = datetime.fromisoformat(image.header["DATE-OBS"]).replace(tzinfo=UTC)
+    assert 0 <= (started - date_obs).total_seconds() < 0.1
+
+
+@pytest.mark.asyncio
+async def test_header_has_real_and_requested_exposure_time() -> None:
+    image, _ = await _expose(AsiCamera(camera=ASI071), 2.0)
+    assert image.header["EXPTIME"] == pytest.approx(2.52)
+    assert image.header["EXPREQ"] == 2.0
+
+    image, _ = await _expose(AsiCamera(camera=ASI2600), 2.0)
+    assert image.header["EXPTIME"] == 2.0
+    assert "EXPREQ" not in image.header
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("kwargs, red, blue", [({}, 75, 99), ({"white_balance": [50, 50]}, 50, 50)])
+async def test_white_balance(monkeypatch: pytest.MonkeyPatch, kwargs: dict[str, Any], red: int, blue: int) -> None:
+    sdk = MagicMock()
+    # stop open() after the SDK part
+    sdk.stop_exposure.side_effect = RuntimeError("stop here")
+    monkeypatch.setattr(asi, "init", lambda path: None)
+    monkeypatch.setattr(asi, "get_num_cameras", lambda: 1)
+    monkeypatch.setattr(asi, "list_cameras", lambda: ["test"])
+    monkeypatch.setattr(asi, "Camera", lambda index: sdk)
+
+    with pytest.raises(RuntimeError, match="stop here"):
+        await AsiCamera(camera="test", **kwargs).open()
+
+    sdk.set_control_value.assert_any_call(asi.ASI_WB_R, red)
+    sdk.set_control_value.assert_any_call(asi.ASI_WB_B, blue)

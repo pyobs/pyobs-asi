@@ -38,7 +38,7 @@ from pyobs.utils.enums import ExposureStatus, ImageFormat
 from pyobs.utils.frameheader import FrameSettings, make_frame_header
 
 from .blocking import BlockingSdkMixin
-from .presets import GAIN_GROUP, PRESETS, CameraPreset, detector_gain
+from .presets import GAIN_GROUP, PRESETS, CameraPreset, detector_gain, real_exposure_time
 
 log = logging.getLogger(__name__)
 
@@ -99,6 +99,7 @@ class AsiCamera(BlockingSdkMixin, BaseCamera, IWindow, IBinning, IImageFormat, I
         sdk: str = "/usr/local/lib/libASICamera2.so",
         gain: float | None = None,
         offset: float | None = None,
+        white_balance: tuple[int, int] = (75, 99),
         **kwargs: Any,
     ):
         """Initializes a new AsiCamera.
@@ -109,6 +110,8 @@ class AsiCamera(BlockingSdkMixin, BaseCamera, IWindow, IBinning, IImageFormat, I
             gain: Gain at start-up and after a reset. Default: the default mode of the camera preset, or the default
                 gain of the camera if there is no preset.
             offset: Offset at start-up and after a reset, same defaults as the gain.
+            white_balance: White balance for red and blue. Color cameras multiply the raw values of these pixels by the
+                setting / 50 (measured on the ASI071MC Pro), so use [50, 50] for unchanged raw data.
         """
         BaseCamera.__init__(self, **kwargs)
 
@@ -116,6 +119,7 @@ class AsiCamera(BlockingSdkMixin, BaseCamera, IWindow, IBinning, IImageFormat, I
         self._sdk_path = sdk
         self._camera: asi.Camera | None = None
         self._camera_info: dict[str, Any] = {}
+        self._white_balance_red, self._white_balance_blue = white_balance
 
         self._window = (0, 0, 0, 0)
         self._binning = 1
@@ -156,8 +160,8 @@ class AsiCamera(BlockingSdkMixin, BaseCamera, IWindow, IBinning, IImageFormat, I
             # Set some sensible defaults. They will need adjusting depending upon
             # the sensitivity, lens and lighting conditions used.
             self._camera.disable_dark_subtract()
-            self._camera.set_control_value(asi.ASI_WB_B, 99)
-            self._camera.set_control_value(asi.ASI_WB_R, 75)
+            self._camera.set_control_value(asi.ASI_WB_B, self._white_balance_blue)
+            self._camera.set_control_value(asi.ASI_WB_R, self._white_balance_red)
             self._camera.set_control_value(asi.ASI_GAMMA, 50)
             self._camera.set_control_value(asi.ASI_FLIP, 0)
             self._camera.set_image_type(asi.ASI_IMG_RAW16)
@@ -339,16 +343,18 @@ class AsiCamera(BlockingSdkMixin, BaseCamera, IWindow, IBinning, IImageFormat, I
             self._gain,
         )
 
-        def _start() -> None:
+        def _start() -> datetime:
             camera.set_roi(*roi, self._binning, image_format)
             # set status and exposure time in us
             camera.set_control_value(asi.ASI_EXPOSURE, int(exposure_time * 1e6))
             # set gain and offset
             camera.set_control_value(asi.ASI_GAIN, int(self._gain))
             camera.set_control_value(asi.ASI_OFFSET, int(self._gain_offset))
+            date_obs = datetime.now(UTC)
             camera.start_exposure()
+            return date_obs
 
-        await self._run_blocking_or_raise(_start, lock=self._sdk_lock)
+        date_obs = await self._run_blocking_or_raise(_start, lock=self._sdk_lock)
         await asyncio.sleep(0.01)
 
         # wait for image -- runs the whole poll loop as a single blocking call (see _run_blocking),
@@ -407,24 +413,28 @@ class AsiCamera(BlockingSdkMixin, BaseCamera, IWindow, IBinning, IImageFormat, I
             # i.e. we go from RGBRGBRGBRGBRGB to RRRRRGGGGGBBBBB
             data = np.moveaxis(data, 2, 0)
 
+        real_time = real_exposure_time(self._camera_name, exposure_time)
         image = Image(cast(NDArray[Any], data))
         image.header.update(
             make_frame_header(
                 FrameSettings(
-                    date_obs=datetime.now(UTC),
-                    exposure_time=exposure_time,
+                    date_obs=date_obs,
+                    exposure_time=real_time,
                     instrument=self._camera_name,
                     binning=(self._binning, self._binning),
                     window=window,
                     pixel_size=self._camera_info["PixelSize"] / 1000.0,
                     gain=self._gain,
-                    e_per_adu=detector_gain(self._preset, self._camera_info, self._gain),
+                    e_per_adu=detector_gain(self._preset, self._gain),
                     offset=self._gain_offset,
                     temperature=await self._get_temperature(),
                     data=data,
                 )
             )
         )
+
+        if real_time != exposure_time:
+            image.header["EXPREQ"] = (exposure_time, "Requested exposure time [s]")
 
         if image_format in [asi.ASI_IMG_RAW8, asi.ASI_IMG_RAW16]:
             image.header["BAYERPAT"] = image.header["COLORTYP"] = ("GBRG", "Bayer pattern for colors")
@@ -460,27 +470,35 @@ class AsiCamera(BlockingSdkMixin, BaseCamera, IWindow, IBinning, IImageFormat, I
 
         return await self._run_blocking_or_raise(_get, lock=self._sdk_lock)
 
-    async def set_gain(self, gain: float, **kwargs: Any) -> None:
+    async def set_gain(self, gain: float, device: int = 0, **kwargs: Any) -> None:
         """Set the camera gain.
 
         Args:
             gain: New camera gain.
+            device: Only 0 exists, the camera has one gain.
 
         Raises:
             ValueError: If gain could not be set.
+            ValueError: If the device is not 0.
         """
+        if device != 0:
+            raise ValueError(f"Unknown gain device {device}, the camera has only device 0.")
         self._gain = gain
         await self._publish_gain()
 
-    async def set_offset(self, offset: float, **kwargs: Any) -> None:
+    async def set_offset(self, offset: float, device: int = 0, **kwargs: Any) -> None:
         """Set the camera offset.
 
         Args:
             offset: New camera offset.
+            device: Only 0 exists, the camera has one gain.
 
         Raises:
             ValueError: If offset could not be set.
+            ValueError: If the device is not 0.
         """
+        if device != 0:
+            raise ValueError(f"Unknown gain device {device}, the camera has only device 0.")
         self._gain_offset = offset
         await self._publish_gain()
 

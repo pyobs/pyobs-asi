@@ -72,7 +72,7 @@ def make_header(
             window=(left * binning, top * binning, width * binning, height * binning),
             pixel_size=None if pixel_size is None else pixel_size / 1000.0,
             gain=gain,
-            e_per_adu=detector_gain(PRESETS.get(camera_info.get("Name", "")), camera_info, gain),
+            e_per_adu=detector_gain(PRESETS.get(camera_info.get("Name", "")), gain),
             offset=camera.get_control_value(asi.ASI_OFFSET)[0],
             # the SDK reports temperatures in units of 0.1 degC
             temperature=camera.get_control_value(asi.ASI_TEMPERATURE)[0] / 10.0,

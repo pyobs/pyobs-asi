@@ -45,6 +45,12 @@ def test_header_has_the_module_keys() -> None:
     assert (h["DATAMIN"], h["DATAMAX"], h["DATAMEAN"]) == (490.0, 520.0, 505.0)
 
 
+def test_header_without_preset_has_no_detector_gain() -> None:
+    info = {"Name": "ZWO ASI071MC Pro", "ElecPerADU": 0.0892}
+    h = make_header(FakeCamera(), info, DATE, 1.0, (0, 0, 8, 2), 1, DATA)  # type: ignore[arg-type]
+    assert h["GAIN"] == 100 and "DET-GAIN" not in h
+
+
 def test_header_binning_and_window_in_unbinned_pixels() -> None:
     h = make_header(FakeCamera(), INFO, DATE, 1.0, (10, 20, 100, 100), 2, DATA)  # type: ignore[arg-type]
     assert h["XBINNING"] == h["DET-BIN1"] == 2 and h["XORGSUBF"] == 20 and h["YORGSUBF"] == 40

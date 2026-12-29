@@ -332,7 +332,7 @@ class AsiVideo(BlockingSdkMixin, BaseVideo, IExposureTime, IGain, IWindow, IBinn
                     window=unbinned_window(binned_roi(self._window, self._binning), self._binning),
                     pixel_size=None if pixel_size is None else pixel_size / 1000.0,
                     gain=self._gain,
-                    e_per_adu=detector_gain(PRESETS.get(self._camera_name), self._camera_info, self._gain),
+                    e_per_adu=detector_gain(PRESETS.get(self._camera_name), self._gain),
                     offset=self._gain_offset,
                 )
             )

@@ -251,15 +251,14 @@ async def test_reset_returns_to_the_default_mode() -> None:
 
 def test_detector_gain_follows_the_measured_curve() -> None:
     preset = PRESETS[ASI2600]
-    assert detector_gain(preset, {}, 0) == pytest.approx(0.783)
+    assert detector_gain(preset, 0) == pytest.approx(0.783)
     # measured: 0.255 e-/ADU at gain 100, 0.081 at 200, 0.026 at 300
-    assert detector_gain(preset, {}, 100) == pytest.approx(0.248, abs=0.01)
-    assert detector_gain(preset, {}, 200) == pytest.approx(0.0783, abs=0.005)
+    assert detector_gain(preset, 100) == pytest.approx(0.248, abs=0.01)
+    assert detector_gain(preset, 200) == pytest.approx(0.0783, abs=0.005)
 
 
-def test_detector_gain_without_preset_uses_the_sdk_value_unscaled() -> None:
-    assert detector_gain(None, {"ElecPerADU": 0.243}, 100) == 0.243
-    assert detector_gain(None, {}, 100) is None
+def test_detector_gain_is_unknown_without_preset() -> None:
+    assert detector_gain(None, 100) is None
 
 
 @pytest.mark.asyncio

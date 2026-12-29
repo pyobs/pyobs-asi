@@ -1,7 +1,6 @@
 """Per-camera gain presets, selectable as modes, and the detector gain in e-/ADU."""
 
 from dataclasses import dataclass
-from typing import Any
 
 GAIN_GROUP = "Gain"
 
@@ -49,13 +48,11 @@ PRESETS: dict[str, CameraPreset] = {
 }
 
 
-def detector_gain(preset: CameraPreset | None, camera_info: dict[str, Any], gain: float) -> float | None:
-    """Conversion gain in e-/ADU for the DET-GAIN header, None if it is not known.
+def detector_gain(preset: CameraPreset | None, gain: float) -> float | None:
+    """Conversion gain in e-/ADU for the DET-GAIN header, None (no header) for cameras without a preset.
 
-    For cameras without a preset this is the SDK value ElecPerADU as it is, because the gain it belongs to is not
-    documented. It is not scaled with the gain setting.
+    The SDK value ElecPerADU is no replacement: it belongs to the gain the camera was left at before it was opened, and
+    it counts steps of the A/D converter, while 16 bit frames of a 14 bit camera are multiples of 4 (measured, see
+    characterization/ZWO_ASI071MC_Pro/).
     """
-    if preset is not None:
-        return preset.e_per_adu(gain)
-    value = camera_info.get("ElecPerADU")
-    return float(value) if value is not None else None
+    return None if preset is None else preset.e_per_adu(gain)

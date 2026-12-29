@@ -418,7 +418,7 @@ class AsiCamera(BlockingSdkMixin, BaseCamera, IWindow, IBinning, IImageFormat, I
                     window=window,
                     pixel_size=self._camera_info["PixelSize"] / 1000.0,
                     gain=self._gain,
-                    e_per_adu=detector_gain(self._preset, self._camera_info, self._gain),
+                    e_per_adu=detector_gain(self._preset, self._gain),
                     offset=self._gain_offset,
                     temperature=await self._get_temperature(),
                     data=data,

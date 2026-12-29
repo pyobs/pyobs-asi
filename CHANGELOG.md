@@ -10,6 +10,9 @@ Entries for releases before this file existed were generated from commit subject
 ## [Unreleased]
 
 - `AsiCamera` and `AsiVideo`: `set_gain` and `set_offset` take the new argument `device` of `IGain` (pyobs-core, for cameras with more than one gain) and raise a `ValueError` for a device other than 0.
+- `DET-GAIN` is no longer written for cameras without a preset (all except the ASI2600MM Pro). It was the SDK value
+  `ElecPerADU`, which belongs to the gain the camera was left at before it was opened, and is a factor of 4 too high for
+  the 16 bit frames of a 14 bit camera. Set `DET-GAIN` with `fits_headers` in the config if the gain is known.
 ## [2.4.0] - 2026-11-17
 
 - Fixed the window of `AsiCamera` with binning above 1: the start of the window was given to the SDK in unbinned
